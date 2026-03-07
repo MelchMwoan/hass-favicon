@@ -1,0 +1,159 @@
+"""Hook orchestration for hass-favicon."""
+
+from collections.abc import Callable, MutableMapping
+import logging
+import re
+from typing import Any
+
+from jinja2 import Template
+
+from homeassistant.components import frontend
+from homeassistant.core import HomeAssistant
+
+from .branding import build_branding_head_patch, build_sidebar_title_patch
+from .const import CONF_ICON_PATH, CONF_TITLE, DOMAIN
+from .icons import find_icons
+from .injection import update_auth_injection, update_root_favicon_injection
+from .routes import install_runtime_route_overrides, restore_runtime_route_overrides
+from .runtime import (
+    DATA_AUTH_HTML,
+    DATA_AUTH_SOURCE_HTML,
+    DATA_AUTH_SOURCE_PATH,
+    DATA_HEAD_PATCH,
+    DATA_INDEX_ICONS,
+    DATA_INDEX_TITLE,
+    DATA_INJECT_ENABLED,
+    DATA_ROOT_FAVICON_BYTES,
+    DATA_ROOT_FAVICON_MTIME_NS,
+    DATA_ROOT_FAVICON_PATH,
+    DATA_SIDEBAR_PATCH,
+    clear_index_template_cache,
+    ensure_domain_data,
+)
+
+_LOGGER: logging.Logger = logging.getLogger(f"{__package__}.__init__")
+
+
+async def apply_hooks(
+    hass: HomeAssistant,
+    config_data: MutableMapping[str, Any] | None = None,
+) -> bool:
+    """Apply hooks."""
+    data = ensure_domain_data(hass)
+    if config_data is None:
+        config_data = data
+
+    icons = await hass.loop.run_in_executor(
+        None, find_icons, hass, config_data.get(CONF_ICON_PATH, None)
+    )
+    _LOGGER.debug("[apply_hooks] icons: %s", icons)
+    title = config_data.get(CONF_TITLE, None)
+    data[DATA_INDEX_ICONS] = dict(icons)
+    data[DATA_INDEX_TITLE] = title
+    data[DATA_HEAD_PATCH] = build_branding_head_patch(title, icons)
+    data[DATA_SIDEBAR_PATCH] = (
+        build_sidebar_title_patch(title, str(icons.get("splash", ""))) if title else ""
+    )
+
+    install_runtime_route_overrides(hass)
+
+    try:
+        await update_auth_injection(hass, icons, title)
+    except Exception as e:  # noqa: BLE001
+        _LOGGER.error("[apply_hooks] Failed to inject auth page: %s", e)
+
+    try:
+        update_root_favicon_injection(hass, icons)
+    except Exception as e:  # noqa: BLE001
+        _LOGGER.error("[apply_hooks] Failed to inject root favicon: %s", e)
+
+    data[DATA_INJECT_ENABLED] = True
+
+    def _get_template(self) -> Template:
+        tpl: Template = data["get_template"](self)
+        if not hasattr(tpl, "_favicon_original_render"):
+            setattr(tpl, "_favicon_original_render", tpl.render)
+        render: Callable[..., str] = getattr(tpl, "_favicon_original_render")
+
+        def new_render(*args, **kwargs) -> str:
+            text: str = render(*args, **kwargs)
+            current_icons: MutableMapping[str, Any] = data.get(DATA_INDEX_ICONS, {})
+            current_title: str | None = data.get(DATA_INDEX_TITLE)
+            _LOGGER.debug("[new_render] rendering template text (%d bytes)", len(text))
+            if "favicon" in current_icons:
+                text = text.replace("/static/icons/favicon.ico", str(current_icons["favicon"]))
+            if "apple" in current_icons:
+                text = text.replace("/static/icons/favicon-apple-180x180.png", str(current_icons["apple"]))
+            head_patch = data.get(DATA_HEAD_PATCH, "")
+            if head_patch:
+                text = text.replace("<head>", f"<head>{head_patch}", 1)
+
+            if current_title:
+                text = text.replace("<title>Home Assistant</title>", f"<title>{current_title}</title>")
+                text = text.replace(
+                    "<body>",
+                    f"<body>{data.get(DATA_SIDEBAR_PATCH, '')}",
+                    1,
+                )
+
+            if "splash" in current_icons:
+                splash_src = str(current_icons["splash"]).replace("\\", "/")
+                _LOGGER.debug("[new_render] Checking for launch screen SVG to replace")
+                text = re.sub(
+                    r'(<div class="ha-launch-screen-spacer-top"></div>\s*)'
+                    r'(<svg[^>]*viewBox="0 0 240 240"[^>]*>.*?</svg>)',
+                    lambda m: f'{m.group(1)}<img src="{splash_src}" style="width: 50%; height: auto;">',
+                    text,
+                    flags=re.DOTALL,
+                )
+                text = text.replace("/static/icons/favicon-192x192.png", splash_src)
+
+            return text
+
+        tpl.render = new_render
+        return tpl
+
+    frontend.IndexView.get_template = _get_template
+    clear_index_template_cache(hass)
+
+    if "manifest" in icons:
+        frontend.add_manifest_json_key("icons", icons["manifest"])
+    else:
+        frontend.add_manifest_json_key("icons", data["manifest_icons"].copy())
+
+    if title:
+        frontend.add_manifest_json_key("name", title)
+        frontend.add_manifest_json_key("short_name", title)
+    else:
+        frontend.add_manifest_json_key("name", "Home Assistant")
+        frontend.add_manifest_json_key("short_name", "Assistant")
+
+    return True
+
+
+def remove_hooks(hass: HomeAssistant) -> bool:
+    """Remove hooks."""
+    data = hass.data.get(DOMAIN)
+    if not data:
+        return True
+
+    data[DATA_INJECT_ENABLED] = False
+    data[DATA_AUTH_HTML] = None
+    data[DATA_ROOT_FAVICON_PATH] = None
+    data[DATA_ROOT_FAVICON_BYTES] = None
+    data[DATA_ROOT_FAVICON_MTIME_NS] = None
+    data[DATA_INDEX_ICONS] = {}
+    data[DATA_INDEX_TITLE] = None
+    data[DATA_HEAD_PATCH] = ""
+    data[DATA_SIDEBAR_PATCH] = ""
+    data[DATA_AUTH_SOURCE_HTML] = None
+    data[DATA_AUTH_SOURCE_PATH] = None
+
+    frontend.IndexView.get_template = data["get_template"]
+    clear_index_template_cache(hass)
+    frontend.add_manifest_json_key("icons", data["manifest_icons"].copy())
+    frontend.add_manifest_json_key("name", "Home Assistant")
+    frontend.add_manifest_json_key("short_name", "Assistant")
+
+    restore_runtime_route_overrides(hass)
+    return True
