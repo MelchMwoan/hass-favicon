@@ -6,17 +6,17 @@ Favicon (Rebranding)
 # Features
 - Change the favicon 
 - Change the title
-<img width="296" height="41" alt="image" src="https://github.com/user-attachments/assets/770225f0-2470-4c0d-8b7b-da09716b13ea" />
+![Taskbar Icon](/docs/imgs/taskbar-icon.png)
 
 - Change the shortcut on either iOs or Android when you save the interface to your home screen
-<img width="132" height="170" alt="Screenshot_2026-03-06-16-46-47-929_com miui home" src="https://github.com/user-attachments/assets/6ba6ceea-da98-47a0-a7d6-0bfab883fdb4" />
+<img src="/docs/imgs/mobile-shortcut-android.png" alt="Android Shortcut" width="132" height="170" />
 
 - Change the splash screen
     - This also sets the splash icon on the sidebar and on the auth page
 
 | Splash Screen  | Sidebar | Auth page |
 | ------------- | ------------- | ------------- |
-| <img width="574" height="610" alt="image" src="https://github.com/user-attachments/assets/97ae46e0-f65f-4c4f-8f5f-7d0fd5d8b5fd" /> | <img width="322" height="60" alt="image" src="https://github.com/user-attachments/assets/3e6e358d-2586-4261-a98f-962c062e38c9" /> | <img width="480" height="247" alt="image" src="https://github.com/user-attachments/assets/a3cf0822-45d7-481f-b94c-f691c82d8bc5" />  |
+| ![Splash Screen](/docs/imgs/splash.png) | ![Sidebar](/docs/imgs/sidebar-icon.png) | ![Auth page](/docs/imgs/auth-icon.png)  |
 
 # Installation instructions
 *  Go to HACS

@@ -168,6 +168,7 @@ def build_sidebar_title_patch(title: str, splash_url: str | None = None) -> str:
                       transform: translateX(-50%);
                       width: 100%;
                       height: 100%;
+                      pointer-events: none;
                       background-image: url("${{splashSidebarUrl}}");
                       background-repeat: no-repeat;
                       background-size: contain;
