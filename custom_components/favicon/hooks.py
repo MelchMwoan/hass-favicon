@@ -10,8 +10,8 @@ from jinja2 import Template
 from homeassistant.components import frontend
 from homeassistant.core import HomeAssistant
 
-from .branding import build_branding_head_patch, build_sidebar_title_patch
-from .const import CONF_ICON_PATH, CONF_TITLE, DOMAIN
+from .branding import build_branding_head_patch, build_hide_ohf_logo_patch, build_sidebar_title_patch
+from .const import CONF_HIDE_HELP_LINK, CONF_HIDE_OHF_LOGO, CONF_ICON_PATH, CONF_TITLE, DOMAIN
 from .icons import find_icons
 from .injection import update_auth_injection, update_root_favicon_injection
 from .routes import install_runtime_route_overrides, restore_runtime_route_overrides
@@ -48,6 +48,7 @@ async def apply_hooks(
     )
     _LOGGER.debug("[apply_hooks] icons: %s", icons)
     title = config_data.get(CONF_TITLE, None)
+    hide_ohf_logo = bool(config_data.get(CONF_HIDE_OHF_LOGO, False))
     data[DATA_INDEX_ICONS] = dict(icons)
     data[DATA_INDEX_TITLE] = title
     data[DATA_HEAD_PATCH] = build_branding_head_patch(title, icons)
@@ -58,7 +59,8 @@ async def apply_hooks(
     install_runtime_route_overrides(hass)
 
     try:
-        await update_auth_injection(hass, icons, title)
+        hide_help_link = config_data.get(CONF_HIDE_HELP_LINK, False)
+        await update_auth_injection(hass, icons, title, hide_help_link)
     except Exception as e:  # noqa: BLE001
         _LOGGER.error("[apply_hooks] Failed to inject auth page: %s", e)
 
@@ -107,6 +109,10 @@ async def apply_hooks(
                     flags=re.DOTALL,
                 )
                 text = text.replace("/static/icons/favicon-192x192.png", splash_src)
+
+            if hide_ohf_logo:
+                text = re.sub(r'<div class="ohf-logo">.*?</div>', "", text, flags=re.DOTALL)
+                text = text.replace("</body>", f"{build_hide_ohf_logo_patch()}</body>", 1)
 
             return text
 

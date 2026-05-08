@@ -12,7 +12,7 @@ from aiofiles import open as async_open
 
 from homeassistant.core import HomeAssistant
 
-from .branding import build_auth_provider_patch, build_branding_head_patch
+from .branding import build_auth_provider_patch, build_branding_head_patch, build_hide_ohf_logo_patch, build_hide_help_link_patch
 from .routes import AUTH_PATH, get_original_route_handler
 from .runtime import (
     DATA_AUTH_FRONTEND_PATH,
@@ -81,7 +81,7 @@ def _extract_frontend_path(handler: Any) -> str | None:
     return None
 
 
-async def update_auth_injection(hass: HomeAssistant, icons: MutableMapping, title: str | None) -> None:
+async def update_auth_injection(hass: HomeAssistant, icons: MutableMapping, title: str | None, hide_help_link: bool = False) -> None:
     """Build and store auth HTML used by route override."""
     data = ensure_domain_data(hass)
 
@@ -138,6 +138,9 @@ async def update_auth_injection(hass: HomeAssistant, icons: MutableMapping, titl
     if title:
         html = html.replace("<title>Home Assistant</title>", f"<title>{title}</title>")
         html = html.replace("</body>", f"{build_auth_provider_patch(title)}</body>", 1)
+
+    if hide_help_link:
+        html = html.replace("</body>", f"{build_hide_help_link_patch()}</body>", 1)
 
     data[DATA_AUTH_HTML] = html
     _LOGGER.info("[update_auth_injection] Auth HTML updated")

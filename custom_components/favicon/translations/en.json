@@ -11,7 +11,8 @@
         "data": {
           "title": "Page title",
           "icon_path": "Icon path (must start with /local/)",
-          "launch_icon_color": "Launch icon color"
+          "hide_ohf_logo": "Hide OHF logo on splash screen",
+          "hide_help_link": "Hide help link on auth page"
         }
       }
     },
@@ -28,7 +29,8 @@
         "data": {
           "title": "Page title",
           "icon_path": "Icon path (must start with /local/)",
-          "launch_icon_color": "Launch icon color"
+          "hide_ohf_logo": "Hide OHF logo on splash screen",
+          "hide_help_link": "Hide help link on auth page"
         }
       }
     }

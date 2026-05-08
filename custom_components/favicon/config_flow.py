@@ -12,8 +12,12 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import callback
 
 from .const import (
+    CONF_HIDE_HELP_LINK,
+    CONF_HIDE_OHF_LOGO,
     CONF_ICON_PATH,
     CONF_TITLE,
+    DEFAULT_HIDE_HELP_LINK,
+    DEFAULT_HIDE_OHF_LOGO,
     DEFAULT_ICON_PATH,
     DEFAULT_TITLE,
     DOMAIN,
@@ -44,6 +48,8 @@ def _get_schema(
         {
             vol.Required(CONF_TITLE, default=_get_default(CONF_TITLE)): str,
             vol.Required(CONF_ICON_PATH, default=_get_default(CONF_ICON_PATH)): str,
+            vol.Required(CONF_HIDE_OHF_LOGO, default=_get_default(CONF_HIDE_OHF_LOGO, DEFAULT_HIDE_OHF_LOGO)): bool,
+            vol.Required(CONF_HIDE_HELP_LINK, default=_get_default(CONF_HIDE_HELP_LINK, DEFAULT_HIDE_HELP_LINK)): bool,
         },
     )
 
@@ -69,6 +75,8 @@ class FaviconConfigFlow(ConfigFlow, domain=DOMAIN):
         input_defaults: MutableMapping[str, Any] = {
             CONF_TITLE: DEFAULT_TITLE,
             CONF_ICON_PATH: DEFAULT_ICON_PATH,
+            CONF_HIDE_OHF_LOGO: DEFAULT_HIDE_OHF_LOGO,
+            CONF_HIDE_HELP_LINK: DEFAULT_HIDE_HELP_LINK,
         }
 
         if user_input is not None:

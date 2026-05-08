@@ -221,3 +221,64 @@ def build_auth_provider_patch(title: str) -> str:
         }})();
     </script>
     """
+
+
+def build_hide_ohf_logo_patch() -> str:
+    """Patch to hide the Open Home Foundation logo on the loading screen."""
+    return """
+    <script>
+        (() => {
+            const hideOhfLogo = () => {
+                const ohfLogo = document.querySelector('.ohf-logo');
+                if (ohfLogo) {
+                    ohfLogo.remove();
+                    return true;
+                }
+                return false;
+            };
+
+            if (hideOhfLogo()) {
+                return;
+            }
+
+            const observer = new MutationObserver(() => {
+                if (hideOhfLogo()) {
+                    observer.disconnect();
+                }
+            });
+            observer.observe(document.documentElement, { childList: true, subtree: true });
+        })();
+    </script>
+    """
+
+
+def build_hide_help_link_patch() -> str:
+    """Patch to hide the Home Assistant Help link on the login page."""
+    return """
+    <script>
+        (() => {
+            const hideHelpLink = () => {
+                const helpButtons = document.querySelectorAll('ha-button[href*="home-assistant.io/docs/authentication"]');
+                let hidden = false;
+                helpButtons.forEach((button) => {
+                    if (button.textContent.includes('Help')) {
+                        button.remove();
+                        hidden = true;
+                    }
+                });
+                return hidden;
+            };
+
+            if (hideHelpLink()) {
+                return;
+            }
+
+            const observer = new MutationObserver(() => {
+                if (hideHelpLink()) {
+                    observer.disconnect();
+                }
+            });
+            observer.observe(document.documentElement, { childList: true, subtree: true });
+        })();
+    </script>
+    """
