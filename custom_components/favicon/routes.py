@@ -127,9 +127,17 @@ def install_route_override(
     return True
 
 
-def install_runtime_route_overrides(hass: HomeAssistant) -> None:
-    """Install reversible auth/favicon route overrides once."""
-    install_route_override(hass, AUTH_PATH, partial(auth_route_handler, hass))
+def install_runtime_route_overrides(hass: HomeAssistant, skip_auth: bool = False) -> None:
+    """Install reversible auth/favicon route overrides once.
+
+    If ``skip_auth`` is True the /auth/authorize handler is left untouched, which
+    is required when another integration (e.g. an OIDC auth provider) has claimed
+    that route and must handle its own redirect flow.
+    """
+    if skip_auth:
+        _LOGGER.info("[install_runtime_route_overrides] Skipping /auth/authorize override (skip_auth_injection=True)")
+    else:
+        install_route_override(hass, AUTH_PATH, partial(auth_route_handler, hass))
     install_route_override(hass, FAVICON_PATH, partial(root_favicon_route_handler, hass))
 
 

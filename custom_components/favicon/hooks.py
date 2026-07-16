@@ -11,7 +11,7 @@ from homeassistant.components import frontend
 from homeassistant.core import HomeAssistant
 
 from .branding import build_branding_head_patch, build_hide_ohf_logo_patch, build_sidebar_title_patch
-from .const import CONF_HIDE_HELP_LINK, CONF_HIDE_OHF_LOGO, CONF_ICON_PATH, CONF_TITLE, DOMAIN
+from .const import CONF_HIDE_HELP_LINK, CONF_HIDE_OHF_LOGO, CONF_ICON_PATH, CONF_SKIP_AUTH_INJECTION, CONF_TITLE, DOMAIN
 from .icons import find_icons
 from .injection import update_auth_injection, update_root_favicon_injection
 from .routes import install_runtime_route_overrides, restore_runtime_route_overrides
@@ -56,13 +56,17 @@ async def apply_hooks(
         build_sidebar_title_patch(title, str(icons.get("splash", ""))) if title else ""
     )
 
-    install_runtime_route_overrides(hass)
+    skip_auth_injection = bool(config_data.get(CONF_SKIP_AUTH_INJECTION, False))
+    install_runtime_route_overrides(hass, skip_auth=skip_auth_injection)
 
-    try:
-        hide_help_link = config_data.get(CONF_HIDE_HELP_LINK, False)
-        await update_auth_injection(hass, icons, title, hide_help_link)
-    except Exception as e:  # noqa: BLE001
-        _LOGGER.error("[apply_hooks] Failed to inject auth page: %s", e)
+    if skip_auth_injection:
+        _LOGGER.info("[apply_hooks] skip_auth_injection=True — /auth/authorize left to other integrations (e.g. OIDC)")
+    else:
+        try:
+            hide_help_link = config_data.get(CONF_HIDE_HELP_LINK, False)
+            await update_auth_injection(hass, icons, title, hide_help_link)
+        except Exception as e:  # noqa: BLE001
+            _LOGGER.error("[apply_hooks] Failed to inject auth page: %s", e)
 
     try:
         update_root_favicon_injection(hass, icons)
