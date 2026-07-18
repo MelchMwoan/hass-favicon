@@ -12,7 +12,10 @@
           "title": "Page title",
           "icon_path": "Icon path (must start with /local/)",
           "hide_ohf_logo": "Hide OHF logo on splash screen",
-          "hide_help_link": "Hide help link on auth page"
+          "hide_help_link": "Hide help link on auth page",
+          "skip_auth_injection": "Skip auth page override (enable when using OIDC / external auth provider)",
+          "splash_background_url": "Splash background URL (desktop/tablet, >600px) — leave blank for HA default white",
+          "splash_background_url_mobile": "Splash background URL (mobile, ≤600px) — leave blank to reuse desktop URL"
         }
       }
     },
@@ -30,7 +33,10 @@
           "title": "Page title",
           "icon_path": "Icon path (must start with /local/)",
           "hide_ohf_logo": "Hide OHF logo on splash screen",
-          "hide_help_link": "Hide help link on auth page"
+          "hide_help_link": "Hide help link on auth page",
+          "skip_auth_injection": "Skip auth page override (enable when using OIDC / external auth provider)",
+          "splash_background_url": "Splash background URL (desktop/tablet, >600px) — leave blank for HA default white",
+          "splash_background_url_mobile": "Splash background URL (mobile, ≤600px) — leave blank to reuse desktop URL"
         }
       }
     }

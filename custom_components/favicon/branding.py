@@ -156,16 +156,16 @@ def build_sidebar_title_patch(title: str, splash_url: str | None = None) -> str:
                     .title {{
                       position: relative;
                       color: transparent;
-                      min-height: 40px;
-                      line-height: 40px;
+                      min-height: 60px;
+                      line-height: 60px;
                     }}
 
                     .title::after {{
                       content: "";
                       visibility: visible;
                       position: absolute;
-                      left: 35%;
-                      transform: translateX(-50%);
+                      left: 0;
+                      top: 0;
                       width: 100%;
                       height: 100%;
                       pointer-events: none;

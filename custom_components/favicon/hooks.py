@@ -11,7 +11,16 @@ from homeassistant.components import frontend
 from homeassistant.core import HomeAssistant
 
 from .branding import build_branding_head_patch, build_hide_ohf_logo_patch, build_sidebar_title_patch
-from .const import CONF_HIDE_HELP_LINK, CONF_HIDE_OHF_LOGO, CONF_ICON_PATH, CONF_SKIP_AUTH_INJECTION, CONF_TITLE, DOMAIN
+from .const import (
+    CONF_HIDE_HELP_LINK,
+    CONF_HIDE_OHF_LOGO,
+    CONF_ICON_PATH,
+    CONF_SKIP_AUTH_INJECTION,
+    CONF_SPLASH_BACKGROUND_URL,
+    CONF_SPLASH_BACKGROUND_URL_MOBILE,
+    CONF_TITLE,
+    DOMAIN,
+)
 from .icons import find_icons
 from .injection import update_auth_injection, update_root_favicon_injection
 from .routes import install_runtime_route_overrides, restore_runtime_route_overrides
@@ -51,7 +60,66 @@ async def apply_hooks(
     hide_ohf_logo = bool(config_data.get(CONF_HIDE_OHF_LOGO, False))
     data[DATA_INDEX_ICONS] = dict(icons)
     data[DATA_INDEX_TITLE] = title
-    data[DATA_HEAD_PATCH] = build_branding_head_patch(title, icons)
+    head_patch = build_branding_head_patch(title, icons)
+
+    # Splash background CSS: paint #ha-launch-screen with a wallpaper. Uses a
+    # media query so mobile and desktop can have separate URLs. This is CSS-only
+    # (no JavaScript, no user-agent detection) so it works identically in
+    # browsers and the iOS/Android Companion apps.
+    #
+    # Breakpoint 600px is chosen deliberately:
+    #   - All iPhones (portrait, max ~440px) fall below -> mobile URL
+    #   - All iPads (portrait 768+px, landscape 1024+px) fall above -> desktop URL
+    #   - All laptops/desktops fall above -> desktop URL
+    #
+    # Behaviour:
+    #   - Both URLs empty        -> no <style> injected (backward compatible)
+    #   - Only desktop URL       -> desktop URL used at all viewport sizes
+    #   - Only mobile URL        -> mobile URL used at <=600px, nothing above
+    #   - Both URLs              -> desktop above 600px, mobile at/below 600px
+    splash_bg_desktop = str(config_data.get(CONF_SPLASH_BACKGROUND_URL, "") or "").strip()
+    splash_bg_mobile = str(config_data.get(CONF_SPLASH_BACKGROUND_URL_MOBILE, "") or "").strip()
+    if splash_bg_desktop or splash_bg_mobile:
+        rules: list[str] = []
+        # Fallback URL: whichever is set, prefer desktop for the base rule
+        base_url = splash_bg_desktop or splash_bg_mobile
+        if base_url:
+            # Note: intentionally no `background-attachment: fixed` -- WKWebView
+            # (iOS Companion app) has rendering glitches with fixed backgrounds.
+            rules.append(
+                "#ha-launch-screen{"
+                f"background-image:url(\"{base_url}\") !important;"
+                "background-size:cover !important;"
+                "background-position:center !important;"
+                "background-repeat:no-repeat !important;"
+                "}"
+            )
+        # Mobile override only if a mobile-specific URL is set and it differs
+        if splash_bg_mobile and splash_bg_mobile != splash_bg_desktop:
+            rules.append(
+                "@media (max-width: 600px){"
+                "#ha-launch-screen{"
+                f"background-image:url(\"{splash_bg_mobile}\") !important;"
+                "}"
+                "}"
+            )
+        # If only mobile URL was set, hide the wallpaper above 600px so tablets
+        # and desktops stay default HA-white rather than showing the mobile
+        # image scaled up
+        if splash_bg_mobile and not splash_bg_desktop:
+            rules.append(
+                "@media (min-width: 601px){"
+                "#ha-launch-screen{background-image:none !important;}"
+                "}"
+            )
+        head_patch = head_patch + "<style>" + "".join(rules) + "</style>"
+        _LOGGER.info(
+            "[apply_hooks] Splash background injected (desktop=%r, mobile=%r)",
+            splash_bg_desktop or None,
+            splash_bg_mobile or None,
+        )
+
+    data[DATA_HEAD_PATCH] = head_patch
     data[DATA_SIDEBAR_PATCH] = (
         build_sidebar_title_patch(title, str(icons.get("splash", ""))) if title else ""
     )
