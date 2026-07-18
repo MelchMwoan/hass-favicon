@@ -18,6 +18,7 @@ from .const import (
     CONF_SKIP_AUTH_INJECTION,
     CONF_SPLASH_BACKGROUND_URL,
     CONF_SPLASH_BACKGROUND_URL_MOBILE,
+    CONF_SPLASH_LOGO_BACKGROUND,
     CONF_TITLE,
     DOMAIN,
 )
@@ -118,6 +119,23 @@ async def apply_hooks(
             splash_bg_desktop or None,
             splash_bg_mobile or None,
         )
+
+    # Semi-transparent white pill behind splash logo for legibility over
+    # busy wallpapers. Injected as a separate <style> block so it can be
+    # toggled independently of the wallpaper URLs.
+    splash_logo_bg = bool(config_data.get(CONF_SPLASH_LOGO_BACKGROUND, False))
+    if splash_logo_bg:
+        head_patch = head_patch + (
+            "<style>"
+            "#ha-launch-screen img{"
+            "background-color:rgba(255,255,255,0.85) !important;"
+            "border-radius:16px !important;"
+            "padding:12px 20px !important;"
+            "box-sizing:border-box !important;"
+            "}"
+            "</style>"
+        )
+        _LOGGER.info("[apply_hooks] Splash logo background pill enabled")
 
     data[DATA_HEAD_PATCH] = head_patch
     data[DATA_SIDEBAR_PATCH] = (
