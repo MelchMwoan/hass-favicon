@@ -1,12 +1,18 @@
 {
   "domain": "favicon",
-  "name": "Favicon Changer (DSVD OIDC fix)",
-  "codeowners": ["@MelchMwoan","@Snuffy2", "@thomasloven"],
+  "name": "Favicon Changer (MelchMwoan)",
+  "codeowners": [
+    "@MelchMwoan",
+    "@Snuffy2",
+    "@thomasloven"
+  ],
   "config_flow": true,
-  "dependencies": ["frontend"],
+  "dependencies": [
+    "frontend"
+  ],
   "documentation": "https://github.com/MelchMwoan/hass-favicon",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/MelchMwoan/hass-favicon/issues",
-  "version":"v11.0.5-logopill"
+  "version": "v11.0.3"
 }

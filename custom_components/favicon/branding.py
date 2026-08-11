@@ -24,6 +24,19 @@ def build_branding_head_patch(title: str | None, icons: MutableMapping) -> str:
             let applyingIcons = false;
             let applyScheduled = false;
 
+            const setMeta = (name, content) => {{
+                if (!content) return;
+                let metaEl = document.head.querySelector(`meta[name="${{name}}"]`);
+                if (!metaEl) {{
+                    metaEl = document.createElement('meta');
+                    metaEl.setAttribute('name', name);
+                    document.head.appendChild(metaEl);
+                }}
+                if (metaEl.getAttribute('content') !== content) {{
+                    metaEl.setAttribute('content', content);
+                }}
+            }};
+
             const applyTitle = () => {{
                 const currentTitle = document.title || '';
                 let nextTitle = currentTitle;
@@ -37,17 +50,26 @@ def build_branding_head_patch(title: str | None, icons: MutableMapping) -> str:
                 if (nextTitle !== currentTitle) {{
                     document.title = nextTitle;
                 }}
+
+                if (desiredTitle) {{
+                    setMeta('apple-mobile-web-app-title', desiredTitle);
+                    setMeta('application-name', desiredTitle);
+                }}
             }};
 
             const setIcon = (rel, href) => {{
-                let iconEl = document.head.querySelector(`link[rel="${{rel}}"]`);
-                if (!iconEl) {{
-                    iconEl = document.createElement('link');
+                let iconEls = Array.from(document.head.querySelectorAll(`link[rel="${{rel}}"]`));
+                if (iconEls.length === 0) {{
+                    const iconEl = document.createElement('link');
                     iconEl.setAttribute('rel', rel);
-                    document.head.appendChild(iconEl);
-                }}
-                if (iconEl.getAttribute('href') !== href) {{
                     iconEl.setAttribute('href', href);
+                    document.head.appendChild(iconEl);
+                }} else {{
+                    iconEls.forEach((iconEl) => {{
+                        if (iconEl.getAttribute('href') !== href) {{
+                            iconEl.setAttribute('href', href);
+                        }}
+                    }});
                 }}
             }};
 
@@ -60,6 +82,14 @@ def build_branding_head_patch(title: str | None, icons: MutableMapping) -> str:
                 setIcon('icon', faviconVersionedHref);
                 setIcon('shortcut icon', faviconVersionedHref);
                 setIcon('apple-touch-icon', appleVersionedHref);
+                setIcon('apple-touch-icon-precomposed', appleVersionedHref);
+
+                document.head.querySelectorAll('link[rel*="apple-touch-icon"]').forEach((el) => {{
+                    const href = el.getAttribute('href') || '';
+                    if (href.includes('/static/icons/favicon-apple-180x180.png')) {{
+                        el.setAttribute('href', appleVersionedHref);
+                    }}
+                }});
 
                 applyingIcons = false;
             }};

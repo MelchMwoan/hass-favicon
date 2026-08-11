@@ -15,6 +15,9 @@ from homeassistant.core import HomeAssistant
 from .branding import build_auth_provider_patch, build_branding_head_patch, build_hide_ohf_logo_patch, build_hide_help_link_patch
 from .routes import AUTH_PATH, get_original_route_handler
 from .runtime import (
+    DATA_APPLE_TOUCH_ICON_BYTES,
+    DATA_APPLE_TOUCH_ICON_MTIME_NS,
+    DATA_APPLE_TOUCH_ICON_PATH,
     DATA_AUTH_FRONTEND_PATH,
     DATA_AUTH_HTML,
     DATA_AUTH_SOURCE_HTML,
@@ -108,9 +111,11 @@ async def update_auth_injection(hass: HomeAssistant, icons: MutableMapping, titl
     html = source_html
 
     if "favicon" in icons:
-        html = html.replace("/static/icons/favicon.ico", str(icons["favicon"]))
+        fav_url = str(icons["favicon"]).replace("\\", "/")
+        html = html.replace("/static/icons/favicon.ico", fav_url)
     if "apple" in icons:
-        html = html.replace("/static/icons/favicon-apple-180x180.png", str(icons["apple"]))
+        apple_url = str(icons["apple"]).replace("\\", "/")
+        html = html.replace("/static/icons/favicon-apple-180x180.png", apple_url)
 
     head_patch = build_branding_head_patch(title, icons)
     if head_patch:
@@ -137,6 +142,16 @@ async def update_auth_injection(hass: HomeAssistant, icons: MutableMapping, titl
 
     if title:
         html = html.replace("<title>Home Assistant</title>", f"<title>{title}</title>")
+        html = re.sub(
+            r'<meta name="apple-mobile-web-app-title" content="[^"]*">',
+            f'<meta name="apple-mobile-web-app-title" content="{title}">',
+            html,
+        )
+        html = re.sub(
+            r'<meta name="application-name" content="[^"]*">',
+            f'<meta name="application-name" content="{title}">',
+            html,
+        )
         html = html.replace("</body>", f"{build_auth_provider_patch(title)}</body>", 1)
 
     if hide_help_link:
@@ -182,3 +197,30 @@ def update_root_favicon_injection(hass: HomeAssistant, icons: MutableMapping) ->
 
     data[DATA_ROOT_FAVICON_PATH] = favicon_file_path
     _LOGGER.info("[update_root_favicon_injection] Root favicon path updated")
+
+
+def update_apple_touch_icon_injection(hass: HomeAssistant, icons: MutableMapping) -> None:
+    """Store Apple touch icon file path used by route overrides."""
+    data = ensure_domain_data(hass)
+    apple_url = icons.get("apple") or icons.get("favicon")
+    if not apple_url:
+        data[DATA_APPLE_TOUCH_ICON_PATH] = None
+        data[DATA_APPLE_TOUCH_ICON_BYTES] = None
+        data[DATA_APPLE_TOUCH_ICON_MTIME_NS] = None
+        return
+
+    apple_url_str = str(apple_url).replace("\\", "/")
+    apple_file_path = _extract_local_path(hass, apple_url_str)
+    if apple_file_path is None:
+        _LOGGER.warning("[update_apple_touch_icon_injection] Invalid apple icon path: %s", apple_url_str)
+        data[DATA_APPLE_TOUCH_ICON_PATH] = None
+        data[DATA_APPLE_TOUCH_ICON_BYTES] = None
+        data[DATA_APPLE_TOUCH_ICON_MTIME_NS] = None
+        return
+
+    if data.get(DATA_APPLE_TOUCH_ICON_PATH) != apple_file_path:
+        data[DATA_APPLE_TOUCH_ICON_BYTES] = None
+        data[DATA_APPLE_TOUCH_ICON_MTIME_NS] = None
+
+    data[DATA_APPLE_TOUCH_ICON_PATH] = apple_file_path
+    _LOGGER.info("[update_apple_touch_icon_injection] Apple touch icon path updated")
