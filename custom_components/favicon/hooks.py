@@ -142,12 +142,18 @@ async def apply_hooks(
     # for the launch logo (was inline SVG in earlier versions). For non-square
     # logos this causes horizontal squashing. Setting height + width:auto with
     # object-fit:contain restores natural aspect ratio.
+    #
+    # Uses body-scoped selector for higher specificity than HA's own inline CSS.
+    # HA declares `#ha-launch-screen .ha-logo{width:96px;height:96px}` in a
+    # later <style> block; a plain repeat of that selector would lose to HA's
+    # rule due to CSS cascade order. `body #ha-launch-screen ...` outweighs it.
     splash_logo_height = int(config_data.get(CONF_SPLASH_LOGO_HEIGHT, 0) or 0)
     if splash_logo_height > 0:
         head_patch = head_patch + (
             "<style>"
-            "#ha-launch-screen .ha-logo,"
-            "#ha-launch-screen img{"
+            "body #ha-launch-screen .ha-logo,"
+            "body #ha-launch-screen img.ha-logo,"
+            "body #ha-launch-screen .ha-lockup img{"
             f"height:{splash_logo_height}px !important;"
             "width:auto !important;"
             "max-width:85vw !important;"
