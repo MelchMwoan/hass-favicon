@@ -19,16 +19,14 @@ from .const import (
     CONF_SPLASH_BACKGROUND_URL,
     CONF_SPLASH_BACKGROUND_URL_MOBILE,
     CONF_SPLASH_LOGO_BACKGROUND,
+    CONF_SPLASH_LOGO_HEIGHT,
     CONF_TITLE,
     DOMAIN,
 )
 from .icons import find_icons
-from .injection import update_apple_touch_icon_injection, update_auth_injection, update_root_favicon_injection
+from .injection import update_auth_injection, update_root_favicon_injection
 from .routes import install_runtime_route_overrides, restore_runtime_route_overrides
 from .runtime import (
-    DATA_APPLE_TOUCH_ICON_BYTES,
-    DATA_APPLE_TOUCH_ICON_MTIME_NS,
-    DATA_APPLE_TOUCH_ICON_PATH,
     DATA_AUTH_HTML,
     DATA_AUTH_SOURCE_HTML,
     DATA_AUTH_SOURCE_PATH,
@@ -140,6 +138,28 @@ async def apply_hooks(
         )
         _LOGGER.info("[apply_hooks] Splash logo background pill enabled")
 
+    # Splash logo height override. HA 2026.8+ uses a fixed 96x96 img element
+    # for the launch logo (was inline SVG in earlier versions). For non-square
+    # logos this causes horizontal squashing. Setting height + width:auto with
+    # object-fit:contain restores natural aspect ratio.
+    splash_logo_height = int(config_data.get(CONF_SPLASH_LOGO_HEIGHT, 0) or 0)
+    if splash_logo_height > 0:
+        head_patch = head_patch + (
+            "<style>"
+            "#ha-launch-screen .ha-logo,"
+            "#ha-launch-screen img{"
+            f"height:{splash_logo_height}px !important;"
+            "width:auto !important;"
+            "max-width:85vw !important;"
+            "object-fit:contain !important;"
+            "}"
+            "</style>"
+        )
+        _LOGGER.info(
+            "[apply_hooks] Splash logo height override: %dpx (aspect preserved)",
+            splash_logo_height,
+        )
+
     data[DATA_HEAD_PATCH] = head_patch
     data[DATA_SIDEBAR_PATCH] = (
         build_sidebar_title_patch(title, str(icons.get("splash", ""))) if title else ""
@@ -162,11 +182,6 @@ async def apply_hooks(
     except Exception as e:  # noqa: BLE001
         _LOGGER.error("[apply_hooks] Failed to inject root favicon: %s", e)
 
-    try:
-        update_apple_touch_icon_injection(hass, icons)
-    except Exception as e:  # noqa: BLE001
-        _LOGGER.error("[apply_hooks] Failed to inject apple touch icon: %s", e)
-
     data[DATA_INJECT_ENABLED] = True
 
     def _get_template(self) -> Template:
@@ -181,27 +196,15 @@ async def apply_hooks(
             current_title: str | None = data.get(DATA_INDEX_TITLE)
             _LOGGER.debug("[new_render] rendering template text (%d bytes)", len(text))
             if "favicon" in current_icons:
-                fav_url = str(current_icons["favicon"]).replace("\\", "/")
-                text = text.replace("/static/icons/favicon.ico", fav_url)
+                text = text.replace("/static/icons/favicon.ico", str(current_icons["favicon"]))
             if "apple" in current_icons:
-                apple_url = str(current_icons["apple"]).replace("\\", "/")
-                text = text.replace("/static/icons/favicon-apple-180x180.png", apple_url)
+                text = text.replace("/static/icons/favicon-apple-180x180.png", str(current_icons["apple"]))
             head_patch = data.get(DATA_HEAD_PATCH, "")
             if head_patch:
                 text = text.replace("<head>", f"<head>{head_patch}", 1)
 
             if current_title:
                 text = text.replace("<title>Home Assistant</title>", f"<title>{current_title}</title>")
-                text = re.sub(
-                    r'<meta name="apple-mobile-web-app-title" content="[^"]*">',
-                    f'<meta name="apple-mobile-web-app-title" content="{current_title}">',
-                    text,
-                )
-                text = re.sub(
-                    r'<meta name="application-name" content="[^"]*">',
-                    f'<meta name="application-name" content="{current_title}">',
-                    text,
-                )
                 text = text.replace(
                     "<body>",
                     f"<body>{data.get(DATA_SIDEBAR_PATCH, '')}",
@@ -258,9 +261,6 @@ def remove_hooks(hass: HomeAssistant) -> bool:
     data[DATA_ROOT_FAVICON_PATH] = None
     data[DATA_ROOT_FAVICON_BYTES] = None
     data[DATA_ROOT_FAVICON_MTIME_NS] = None
-    data[DATA_APPLE_TOUCH_ICON_PATH] = None
-    data[DATA_APPLE_TOUCH_ICON_BYTES] = None
-    data[DATA_APPLE_TOUCH_ICON_MTIME_NS] = None
     data[DATA_INDEX_ICONS] = {}
     data[DATA_INDEX_TITLE] = None
     data[DATA_HEAD_PATCH] = ""
