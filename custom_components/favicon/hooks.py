@@ -220,12 +220,21 @@ async def apply_hooks(
             if "splash" in current_icons:
                 splash_src = str(current_icons["splash"]).replace("\\", "/")
                 _LOGGER.debug("[new_render] Checking for launch screen SVG to replace")
+                # Pre-HA-2026.8: inline SVG with viewBox="0 0 240 240"
                 text = re.sub(
                     r'(<div class="ha-launch-screen-spacer-top"></div>\s*)'
                     r'(<svg[^>]*viewBox="0 0 240 240"[^>]*>.*?</svg>)',
                     lambda m: f'{m.group(1)}<img src="{splash_src}" style="width: 50%; height: auto;">',
                     text,
                     flags=re.DOTALL,
+                )
+                # HA 2026.8+: external <img src="/static/images/home-assistant-logo-loading.svg">
+                # The <img class="ha-logo"> element stays; only the src URL is swapped so
+                # HA's own launch-screen structure/animation remains intact. Combine with
+                # CONF_SPLASH_LOGO_HEIGHT to preserve aspect ratio for non-square splash files.
+                text = text.replace(
+                    "/static/images/home-assistant-logo-loading.svg",
+                    splash_src,
                 )
                 text = text.replace("/static/icons/favicon-192x192.png", splash_src)
 
