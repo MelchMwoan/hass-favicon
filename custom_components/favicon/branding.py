@@ -12,6 +12,7 @@ def build_branding_head_patch(title: str | None, icons: MutableMapping) -> str:
     desired = title or "Home Assistant"
     favicon = str(icons.get("favicon", "/static/icons/favicon.ico")).replace("\\", "/")
     apple = str(icons.get("apple", "/static/icons/favicon-apple-180x180.png")).replace("\\", "/")
+    splash = str(icons.get("splash", "")).replace("\\", "/")
 
     splash_style = ""
     if "splash" in icons:
@@ -38,10 +39,15 @@ def build_branding_head_patch(title: str | None, icons: MutableMapping) -> str:
             const desiredTitle = {json.dumps(desired)};
             const faviconHref = {json.dumps(favicon)};
             const appleHref = {json.dumps(apple)};
+            const splashHref = {json.dumps(splash)};
             const faviconVersionedHref = `${{faviconHref}}?favicon_v=1`;
             const appleVersionedHref = `${{appleHref}}?favicon_v=1`;
+            const splashVersionedHref = splashHref ? `${{splashHref}}?favicon_v=1` : '';
             let applyingIcons = false;
             let applyScheduled = false;
+            const hassNamePattern = /home[\\s\\u00a0]+assistant/gi;
+            const hassNamePatternSingle = /home[\\s\\u00a0]+assistant/i;
+            const replaceHassName = (value) => String(value || '').replace(hassNamePattern, desiredTitle);
 
             const setMeta = (name, content) => {{
                 if (!content) return;
@@ -60,8 +66,8 @@ def build_branding_head_patch(title: str | None, icons: MutableMapping) -> str:
                 const currentTitle = document.title || '';
                 let nextTitle = currentTitle;
 
-                if (currentTitle.includes('Home Assistant')) {{
-                    nextTitle = currentTitle.replace(/Home Assistant/g, desiredTitle);
+                if (hassNamePatternSingle.test(currentTitle)) {{
+                    nextTitle = replaceHassName(currentTitle);
                 }} else if (!currentTitle) {{
                     nextTitle = desiredTitle;
                 }}
@@ -113,8 +119,96 @@ def build_branding_head_patch(title: str | None, icons: MutableMapping) -> str:
                 applyingIcons = false;
             }};
 
+            const withAllRoots = (callback) => {{
+                const queue = [document];
+                const seen = new Set();
+                while (queue.length > 0) {{
+                    const root = queue.shift();
+                    if (!root || seen.has(root)) {{
+                        continue;
+                    }}
+                    seen.add(root);
+                    callback(root);
+
+                    const scope = root instanceof Document ? root.documentElement : root;
+                    if (!scope || !scope.querySelectorAll) {{
+                        continue;
+                    }}
+                    scope.querySelectorAll('*').forEach((el) => {{
+                        if (el.shadowRoot) {{
+                            queue.push(el.shadowRoot);
+                        }}
+                    }});
+                }}
+            }};
+
+            const shouldSkipTextNode = (node) => {{
+                if (!node || !node.parentElement) {{
+                    return true;
+                }}
+                const tag = node.parentElement.tagName;
+                return tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT';
+            }};
+
+            const applyBodyBranding = () => {{
+                withAllRoots((root) => {{
+                    if (desiredTitle && desiredTitle !== 'Home Assistant') {{
+                        const rootNode = root instanceof Document ? root.documentElement : root;
+                        if (rootNode) {{
+                            const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT);
+                            let textNode = walker.nextNode();
+                            while (textNode) {{
+                                if (!shouldSkipTextNode(textNode) && textNode.textContent && hassNamePatternSingle.test(textNode.textContent)) {{
+                                    textNode.textContent = replaceHassName(textNode.textContent);
+                                }}
+                                textNode = walker.nextNode();
+                            }}
+                        }}
+
+                        if (root.querySelectorAll) {{
+                            root.querySelectorAll('[aria-label], [title], [alt]').forEach((el) => {{
+                                ['aria-label', 'title', 'alt'].forEach((attr) => {{
+                                    const value = el.getAttribute(attr);
+                                    if (value && hassNamePatternSingle.test(value)) {{
+                                        el.setAttribute(attr, replaceHassName(value));
+                                    }}
+                                }});
+                            }});
+                        }}
+                    }}
+
+                    if (!splashVersionedHref || !root.querySelectorAll) {{
+                        return;
+                    }}
+
+                    root.querySelectorAll('img[src*="home-assistant-logo-loading.svg"], img[src*="/static/icons/favicon-192x192.png"]').forEach((imgEl) => {{
+                        if (imgEl.getAttribute('src') !== splashVersionedHref) {{
+                            imgEl.setAttribute('src', splashVersionedHref);
+                        }}
+                    }});
+
+                    root.querySelectorAll('svg[viewBox="0 0 240 240"]').forEach((svgEl) => {{
+                        if (svgEl.dataset.faviconPatched === 'true') {{
+                            return;
+                        }}
+                        const replacement = document.createElement('img');
+                        replacement.setAttribute('src', splashVersionedHref);
+                        replacement.setAttribute('alt', desiredTitle);
+                        replacement.className = svgEl.getAttribute('class') || '';
+                        replacement.style.maxWidth = '50vw';
+                        replacement.style.maxHeight = '15vh';
+                        replacement.style.width = 'auto';
+                        replacement.style.height = 'auto';
+                        replacement.style.objectFit = 'contain';
+                        svgEl.dataset.faviconPatched = 'true';
+                        svgEl.replaceWith(replacement);
+                    }});
+                }});
+            }};
+
             applyTitle();
             enforceIcons();
+            applyBodyBranding();
 
             const scheduleApply = () => {{
                 if (applyScheduled) {{
@@ -125,6 +219,7 @@ def build_branding_head_patch(title: str | None, icons: MutableMapping) -> str:
                     applyScheduled = false;
                     applyTitle();
                     enforceIcons();
+                    applyBodyBranding();
                 }});
             }};
 
@@ -156,6 +251,15 @@ def build_branding_head_patch(title: str | None, icons: MutableMapping) -> str:
                 }});
                 observer.observe(titleEl, {{ childList: true, characterData: true, subtree: true }});
             }}
+
+            const bodyObserver = new MutationObserver(() => {{
+                scheduleApply();
+            }});
+            if (document.documentElement) {{
+                bodyObserver.observe(document.documentElement, {{ childList: true, characterData: true, subtree: true }});
+            }}
+
+            window.addEventListener('DOMContentLoaded', scheduleApply, {{ once: true }});
         }})();
     </script>
     """

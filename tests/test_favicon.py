@@ -28,6 +28,7 @@ sys.modules["homeassistant.components.frontend"].MANIFEST_JSON = {"icons": []}
 sys.modules["homeassistant.components.frontend"].IndexView = MagicMock()
 
 from custom_components.favicon.const import DOMAIN
+from custom_components.favicon.branding import build_branding_head_patch
 from custom_components.favicon.icons import find_icons
 from custom_components.favicon.injection import update_auth_injection, update_splash_icon_injection
 from custom_components.favicon.routes import APPLE_TOUCH_ICON_PATHS, LOADING_LOGO_PATH, _get_image_content_type
@@ -157,6 +158,23 @@ class TestFavicon(unittest.TestCase):
                 _, kwargs = mock_response.call_args
                 self.assertEqual(kwargs.get("body"), splash_bytes)
                 self.assertEqual(kwargs.get("content_type"), "image/svg+xml")
+
+    def test_build_branding_head_patch_covers_offline_ui(self):
+        """Test head patch includes offline/cached UI branding hooks."""
+        patch = build_branding_head_patch(
+            "My Home",
+            {
+                "favicon": "/local/favicons/favicon.ico",
+                "apple": "/local/favicons/apple.png",
+                "splash": "/local/favicons/splash.png",
+            },
+        )
+
+        self.assertIn("const splashHref =", patch)
+        self.assertIn("home-assistant-logo-loading.svg", patch)
+        self.assertIn("NodeFilter.SHOW_TEXT", patch)
+        self.assertIn("home[\\s\\u00a0]+assistant", patch)
+        self.assertIn("replaceHassName", patch)
 
 if __name__ == "__main__":
     unittest.main()
