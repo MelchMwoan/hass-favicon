@@ -18,6 +18,9 @@ DATA_ROOT_FAVICON_MTIME_NS = "root_favicon_mtime_ns"
 DATA_APPLE_TOUCH_ICON_PATH = "apple_touch_icon_path"
 DATA_APPLE_TOUCH_ICON_BYTES = "apple_touch_icon_bytes"
 DATA_APPLE_TOUCH_ICON_MTIME_NS = "apple_touch_icon_mtime_ns"
+DATA_SPLASH_ICON_PATH = "splash_icon_path"
+DATA_SPLASH_ICON_BYTES = "splash_icon_bytes"
+DATA_SPLASH_ICON_MTIME_NS = "splash_icon_mtime_ns"
 DATA_INDEX_ICONS = "index_icons"
 DATA_INDEX_TITLE = "index_title"
 DATA_HEAD_PATCH = "head_patch"
@@ -41,6 +44,9 @@ def ensure_domain_data(hass: HomeAssistant) -> MutableMapping[str, Any]:
     data.setdefault(DATA_APPLE_TOUCH_ICON_PATH, None)
     data.setdefault(DATA_APPLE_TOUCH_ICON_BYTES, None)
     data.setdefault(DATA_APPLE_TOUCH_ICON_MTIME_NS, None)
+    data.setdefault(DATA_SPLASH_ICON_PATH, None)
+    data.setdefault(DATA_SPLASH_ICON_BYTES, None)
+    data.setdefault(DATA_SPLASH_ICON_MTIME_NS, None)
     data.setdefault(DATA_INDEX_ICONS, {})
     data.setdefault(DATA_INDEX_TITLE, None)
     data.setdefault(DATA_HEAD_PATCH, "")

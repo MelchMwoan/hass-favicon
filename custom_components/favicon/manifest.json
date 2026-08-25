@@ -14,5 +14,5 @@
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/MelchMwoan/hass-favicon/issues",
-  "version": "v11.0.3"
+  "version": "v11.0.4"
 }

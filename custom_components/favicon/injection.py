@@ -25,6 +25,9 @@ from .runtime import (
     DATA_ROOT_FAVICON_BYTES,
     DATA_ROOT_FAVICON_MTIME_NS,
     DATA_ROOT_FAVICON_PATH,
+    DATA_SPLASH_ICON_BYTES,
+    DATA_SPLASH_ICON_MTIME_NS,
+    DATA_SPLASH_ICON_PATH,
     ensure_domain_data,
 )
 
@@ -123,10 +126,12 @@ async def update_auth_injection(hass: HomeAssistant, icons: MutableMapping, titl
 
     if "splash" in icons:
         splash_src = str(icons["splash"]).replace("\\", "/")
+        html = html.replace("/static/images/home-assistant-logo-loading.svg", splash_src)
+        html = html.replace("/static/icons/favicon-192x192.png", splash_src)
         html = re.sub(
             r'(<div class="ha-launch-screen-spacer-top"></div>\s*)'
             r'(<svg[^>]*viewBox="0 0 240 240"[^>]*>.*?</svg>)',
-            lambda m: f'{m.group(1)}<img src="{splash_src}" style="width: 50%; height: auto;">',
+            lambda m: f'{m.group(1)}<img src="{splash_src}" style="width: 50%; height: auto; object-fit: contain;">',
             html,
             flags=re.DOTALL,
         )
@@ -134,7 +139,7 @@ async def update_auth_injection(hass: HomeAssistant, icons: MutableMapping, titl
             r'<img[^>]*(?:alt="Home Assistant"|src="[^"]+")[^>]*(?:alt="Home Assistant"|src="[^"]+")[^>]*>',
             lambda m: re.sub(
                 r'src="[^"]+"',
-                f'src="{splash_src}" style="height: auto; max-height: 8vh; width: auto; max-width: 50%;"',
+                f'src="{splash_src}" style="height: auto; max-height: 8vh; width: auto; max-width: 50%; object-fit: contain;"',
                 m.group(0),
             ),
             html,
@@ -224,3 +229,30 @@ def update_apple_touch_icon_injection(hass: HomeAssistant, icons: MutableMapping
 
     data[DATA_APPLE_TOUCH_ICON_PATH] = apple_file_path
     _LOGGER.info("[update_apple_touch_icon_injection] Apple touch icon path updated")
+
+
+def update_splash_icon_injection(hass: HomeAssistant, icons: MutableMapping) -> None:
+    """Store splash / loading icon file path used by route override."""
+    data = ensure_domain_data(hass)
+    splash_url = icons.get("splash")
+    if not splash_url:
+        data[DATA_SPLASH_ICON_PATH] = None
+        data[DATA_SPLASH_ICON_BYTES] = None
+        data[DATA_SPLASH_ICON_MTIME_NS] = None
+        return
+
+    splash_url_str = str(splash_url).replace("\\", "/")
+    splash_file_path = _extract_local_path(hass, splash_url_str)
+    if splash_file_path is None:
+        _LOGGER.warning("[update_splash_icon_injection] Invalid splash icon path: %s", splash_url_str)
+        data[DATA_SPLASH_ICON_PATH] = None
+        data[DATA_SPLASH_ICON_BYTES] = None
+        data[DATA_SPLASH_ICON_MTIME_NS] = None
+        return
+
+    if data.get(DATA_SPLASH_ICON_PATH) != splash_file_path:
+        data[DATA_SPLASH_ICON_BYTES] = None
+        data[DATA_SPLASH_ICON_MTIME_NS] = None
+
+    data[DATA_SPLASH_ICON_PATH] = splash_file_path
+    _LOGGER.info("[update_splash_icon_injection] Splash icon path updated")

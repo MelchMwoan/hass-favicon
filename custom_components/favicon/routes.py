@@ -23,6 +23,9 @@ from .runtime import (
     DATA_ROOT_FAVICON_MTIME_NS,
     DATA_ROOT_FAVICON_PATH,
     DATA_ROUTE_OVERRIDES,
+    DATA_SPLASH_ICON_BYTES,
+    DATA_SPLASH_ICON_MTIME_NS,
+    DATA_SPLASH_ICON_PATH,
     ensure_domain_data,
 )
 
@@ -30,6 +33,7 @@ _LOGGER: logging.Logger = logging.getLogger(f"{__package__}.__init__")
 
 AUTH_PATH = "/auth/authorize"
 FAVICON_PATH = "/favicon.ico"
+LOADING_LOGO_PATH = "/static/images/home-assistant-logo-loading.svg"
 APPLE_TOUCH_ICON_PATHS = (
     "/apple-touch-icon.png",
     "/apple-touch-icon-precomposed.png",
@@ -113,6 +117,20 @@ async def root_favicon_route_handler(hass: HomeAssistant, request: web.Request) 
     return await _call_handler(original, request)
 
 
+def _get_image_content_type(path: Path) -> str:
+    """Determine content type from file suffix."""
+    suffix = path.suffix.lower()
+    if suffix == ".ico":
+        return "image/x-icon"
+    if suffix == ".svg":
+        return "image/svg+xml"
+    if suffix in (".jpg", ".jpeg"):
+        return "image/jpeg"
+    if suffix == ".webp":
+        return "image/webp"
+    return "image/png"
+
+
 async def apple_touch_icon_route_handler(hass: HomeAssistant, request: web.Request) -> web.StreamResponse:
     """Serve injected Apple touch icon while integration is active, otherwise passthrough."""
     data = ensure_domain_data(hass)
@@ -128,10 +146,9 @@ async def apple_touch_icon_route_handler(hass: HomeAssistant, request: web.Reque
             data[DATA_APPLE_TOUCH_ICON_BYTES] = body
             data[DATA_APPLE_TOUCH_ICON_MTIME_NS] = mtime_ns
 
-        content_type = "image/x-icon" if icon_path.suffix.lower() == ".ico" else "image/png"
         return web.Response(
             body=body,
-            content_type=content_type,
+            content_type=_get_image_content_type(icon_path),
             headers={
                 "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
                 "Pragma": "no-cache",
@@ -140,6 +157,37 @@ async def apple_touch_icon_route_handler(hass: HomeAssistant, request: web.Reque
         )
 
     original = get_original_route_handler(hass, request.path)
+    if original is None:
+        return web.Response(status=404)
+    return await _call_handler(original, request)
+
+
+async def loading_logo_route_handler(hass: HomeAssistant, request: web.Request) -> web.StreamResponse:
+    """Serve injected loading screen SVG/icon while integration is active, otherwise passthrough."""
+    data = ensure_domain_data(hass)
+    icon_path = data.get(DATA_SPLASH_ICON_PATH)
+    if data.get(DATA_INJECT_ENABLED) and isinstance(icon_path, Path) and icon_path.is_file():
+        mtime_ns = icon_path.stat().st_mtime_ns
+        cached_mtime_ns = data.get(DATA_SPLASH_ICON_MTIME_NS)
+        body = data.get(DATA_SPLASH_ICON_BYTES)
+
+        if not isinstance(body, bytes) or cached_mtime_ns != mtime_ns:
+            async with async_open(icon_path, mode="rb") as f:
+                body = await f.read()
+            data[DATA_SPLASH_ICON_BYTES] = body
+            data[DATA_SPLASH_ICON_MTIME_NS] = mtime_ns
+
+        return web.Response(
+            body=body,
+            content_type=_get_image_content_type(icon_path),
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            },
+        )
+
+    original = get_original_route_handler(hass, LOADING_LOGO_PATH)
     if original is None:
         return web.Response(status=404)
     return await _call_handler(original, request)
@@ -185,6 +233,7 @@ def install_runtime_route_overrides(hass: HomeAssistant) -> None:
     install_route_override(hass, FAVICON_PATH, partial(root_favicon_route_handler, hass))
     for apple_path in APPLE_TOUCH_ICON_PATHS:
         install_route_override(hass, apple_path, partial(apple_touch_icon_route_handler, hass))
+    install_route_override(hass, LOADING_LOGO_PATH, partial(loading_logo_route_handler, hass))
 
 
 def restore_runtime_route_overrides(hass: HomeAssistant) -> None:

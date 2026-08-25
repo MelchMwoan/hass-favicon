@@ -13,7 +13,12 @@ from homeassistant.core import HomeAssistant
 from .branding import build_branding_head_patch, build_hide_ohf_logo_patch, build_sidebar_title_patch
 from .const import CONF_HIDE_HELP_LINK, CONF_HIDE_OHF_LOGO, CONF_ICON_PATH, CONF_TITLE, DOMAIN
 from .icons import find_icons
-from .injection import update_apple_touch_icon_injection, update_auth_injection, update_root_favicon_injection
+from .injection import (
+    update_apple_touch_icon_injection,
+    update_auth_injection,
+    update_root_favicon_injection,
+    update_splash_icon_injection,
+)
 from .routes import install_runtime_route_overrides, restore_runtime_route_overrides
 from .runtime import (
     DATA_APPLE_TOUCH_ICON_BYTES,
@@ -30,6 +35,9 @@ from .runtime import (
     DATA_ROOT_FAVICON_MTIME_NS,
     DATA_ROOT_FAVICON_PATH,
     DATA_SIDEBAR_PATCH,
+    DATA_SPLASH_ICON_BYTES,
+    DATA_SPLASH_ICON_MTIME_NS,
+    DATA_SPLASH_ICON_PATH,
     clear_index_template_cache,
     ensure_domain_data,
 )
@@ -76,6 +84,11 @@ async def apply_hooks(
         update_apple_touch_icon_injection(hass, icons)
     except Exception as e:  # noqa: BLE001
         _LOGGER.error("[apply_hooks] Failed to inject apple touch icon: %s", e)
+
+    try:
+        update_splash_icon_injection(hass, icons)
+    except Exception as e:  # noqa: BLE001
+        _LOGGER.error("[apply_hooks] Failed to inject splash icon: %s", e)
 
     data[DATA_INJECT_ENABLED] = True
 
@@ -124,11 +137,12 @@ async def apply_hooks(
                 text = re.sub(
                     r'(<div class="ha-launch-screen-spacer-top"></div>\s*)'
                     r'(<svg[^>]*viewBox="0 0 240 240"[^>]*>.*?</svg>)',
-                    lambda m: f'{m.group(1)}<img src="{splash_src}" style="width: 50%; height: auto;">',
+                    lambda m: f'{m.group(1)}<img src="{splash_src}" style="width: 50%; height: auto; object-fit: contain;">',
                     text,
                     flags=re.DOTALL,
                 )
                 text = text.replace("/static/icons/favicon-192x192.png", splash_src)
+                text = text.replace("/static/images/home-assistant-logo-loading.svg", splash_src)
 
             if hide_ohf_logo:
                 text = re.sub(r'<div class="ohf-logo">.*?</div>', "", text, flags=re.DOTALL)
@@ -171,6 +185,9 @@ def remove_hooks(hass: HomeAssistant) -> bool:
     data[DATA_APPLE_TOUCH_ICON_PATH] = None
     data[DATA_APPLE_TOUCH_ICON_BYTES] = None
     data[DATA_APPLE_TOUCH_ICON_MTIME_NS] = None
+    data[DATA_SPLASH_ICON_PATH] = None
+    data[DATA_SPLASH_ICON_BYTES] = None
+    data[DATA_SPLASH_ICON_MTIME_NS] = None
     data[DATA_INDEX_ICONS] = {}
     data[DATA_INDEX_TITLE] = None
     data[DATA_HEAD_PATCH] = ""

@@ -6,14 +6,33 @@ import json
 
 def build_branding_head_patch(title: str | None, icons: MutableMapping) -> str:
     """Build a head patch that applies title/favicon branding before first paint."""
-    if not title and "favicon" not in icons and "apple" not in icons:
+    if not title and "favicon" not in icons and "apple" not in icons and "splash" not in icons:
         return ""
 
     desired = title or "Home Assistant"
     favicon = str(icons.get("favicon", "/static/icons/favicon.ico")).replace("\\", "/")
     apple = str(icons.get("apple", "/static/icons/favicon-apple-180x180.png")).replace("\\", "/")
 
-    return f"""
+    splash_style = ""
+    if "splash" in icons:
+        splash_style = """
+    <style id="favicon-splash-style">
+        #ha-launch-screen .ha-logo,
+        #ha-launch-screen img,
+        #ha-launch-screen svg,
+        .ha-launch-screen-logo,
+        .ha-logo {
+            width: auto !important;
+            height: auto !important;
+            max-width: 50vw !important;
+            max-height: 15vh !important;
+            object-fit: contain !important;
+            aspect-ratio: auto !important;
+        }
+    </style>
+        """
+
+    return f"""{splash_style}
     <script>
         (() => {{
             const desiredTitle = {json.dumps(desired)};
