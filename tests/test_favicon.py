@@ -178,7 +178,9 @@ class TestFavicon(unittest.TestCase):
                 }
             )
             orig_app_js = (
-                '(e=>{document.title=e?`${e} – Home Assistant`:"Home Assistant"})(e)'
+                '(e=>{document.title=e?`${e} – Home Assistant`:"Home Assistant"})(e);'
+                'fetch(`/static/translations/${e}`,{credentials:"same-origin"});'
+                'r.j="59509",r.u=e=>(({33921:"recorder-worklet"}[e]||e)+"."+{29619:"12345678"}[e]+".js"),r.o=1'
             )
             orig_sidebar_js = (
                 "const s=`:host([expanded]) .title{opacity:1;max-width:100%;transition-delay:0s,80ms}`;\n"

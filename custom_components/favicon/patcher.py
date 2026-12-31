@@ -458,15 +458,17 @@ def _patch_app_bundle_title(
         js = js.replace("Restart Home Assistant to exit safe mode.", f"Restart {inner} to exit safe mode.")
 
     if bundle_version:
-        # Bust Chrome's 1-year `immutable` HTTP disk cache for patched translation JSONs and webpack chunks (e.g. ha-sidebar)
+        # Bust Chrome's 1-year `immutable` HTTP disk cache for patched translation JSONs and webpack chunks (e.g. ha-sidebar).
+        # Keep the original `.u=e=>(...+".js")` expression verbatim so tools like ha_mcp_tools can still parse it,
+        # and wrap `.u` immediately afterwards instead.
         js = re.sub(
             r"(`/static/translations/\$\{[^}]+\})(`)",
             rf"\1?fv={bundle_version}\2",
             js,
         )
         js = re.sub(
-            r'(\}\[[a-zA-Z0-9_$]+\]\+"\.js)(")',
-            rf"\1?fv={bundle_version}\2",
+            r'(\b([\w$]+)\.u=([\w$]+)=>\(\(\{[^}]*\}\[\3\]\|\|\3\)\+"\."\+\{[^}]*\}\[\3\]\+"\.js"\))',
+            rf'\1,((o)=>{{ \2.u=(e)=>o(e)+"?fv={bundle_version}" }}) (\2.u)',
             js,
             count=1,
         )
@@ -591,7 +593,7 @@ def _apply_source_patches_locked(
     fingerprint = _sha256(
         json.dumps(
             {
-                "patcher_version": 2,
+                "patcher_version": 3,
                 "title": title,
                 "hide_ohf_logo": hide_ohf_logo,
                 "hide_help_link": hide_help_link,
