@@ -7,12 +7,13 @@
     "@thomasloven"
   ],
   "config_flow": true,
+  "single_config_entry": true,
   "dependencies": [
     "frontend"
   ],
   "documentation": "https://github.com/MelchMwoan/hass-favicon",
-  "integration_type": "device",
+  "integration_type": "service",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/MelchMwoan/hass-favicon/issues",
-  "version":"v11.0.5"
+  "version": "v12.0.0"
 }

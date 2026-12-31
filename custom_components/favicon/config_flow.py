@@ -22,6 +22,7 @@ from .const import (
     DEFAULT_TITLE,
     DOMAIN,
 )
+from .hooks import apply_hooks
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -84,7 +85,8 @@ class FaviconConfigFlow(ConfigFlow, domain=DOMAIN):
 
             _LOGGER.debug("[Config Flow async_step_user] user_input: %s", user_input)
             if not errors:
-                return self.async_create_entry(title=DOMAIN, data=user_input)
+                entry_title = str(user_input.get(CONF_TITLE) or DEFAULT_TITLE).strip() or DEFAULT_TITLE
+                return self.async_create_entry(title=entry_title, data=user_input)
 
         return self.async_show_form(
             step_id="user",
@@ -116,11 +118,11 @@ class FaviconOptionsFlowHandler(OptionsFlow):
 
             _LOGGER.debug("[Options async_step_init] user_input: %s", user_input)
             if not errors:
+                entry_title = str(user_input.get(CONF_TITLE) or DEFAULT_TITLE).strip() or DEFAULT_TITLE
                 self.hass.config_entries.async_update_entry(
-                    self.config_entry, data=user_input, options=self.config_entry.options
+                    self.config_entry, title=entry_title, data=user_input, options={}
                 )
-
-                await self.hass.config_entries.async_reload(self.config_entry.entry_id)
+                await apply_hooks(self.hass, dict(user_input))
                 return self.async_create_entry(title="", data={})
             
         return self.async_show_form(
